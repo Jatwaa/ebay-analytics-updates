@@ -1,0 +1,41 @@
+﻿import express from "express";
+import fs from "fs";
+import path from "path";
+
+const router = express.Router();
+const __dirname = path.dirname(new URL(import.meta.url).pathname);
+const configPath = path.join(__dirname, "../config.json");
+
+function getEnv() {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+    return cfg.environment?.toUpperCase() || "PRODUCTION";
+  } catch {
+    return "PRODUCTION";
+  }
+}
+
+router.get("/", (req, res) => {
+  try {
+    const logDir = path.join(__dirname, "../..", "logs");
+
+    if (!fs.existsSync(logDir)) {
+      return res.json({ ok: true, logs: [], environment: getEnv() });
+    }
+
+    const files = fs.readdirSync(logDir).map((f) => ({
+      file: f,
+      size: fs.statSync(path.join(logDir, f)).size
+    }));
+
+    res.json({
+      ok: true,
+      environment: getEnv(),
+      logs: files
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+export default router;

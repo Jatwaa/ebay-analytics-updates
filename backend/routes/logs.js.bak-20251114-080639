@@ -1,0 +1,24 @@
+﻿import express from "express";
+import fs from "fs";
+import path from "path";
+
+const router = express.Router();
+const __dirname = path.dirname(new URL(import.meta.url).pathname);
+const logDir = path.join(__dirname, "../../logs");
+
+router.get("/", (req, res) => {
+  try {
+    if (!fs.existsSync(logDir)) return res.json({ ok: true, logs: [] });
+
+    const list = fs.readdirSync(logDir).map((f) => ({
+      file: f,
+      size: fs.statSync(path.join(logDir, f)).size
+    }));
+
+    res.json({ ok: true, logs: list });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+export default router;

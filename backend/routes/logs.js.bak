@@ -1,0 +1,35 @@
+import express from "express";
+import fs from "fs";
+import path from "path";
+
+const router = express.Router();
+const logFile = path.join(process.cwd(), "logs", "ebay-api.log");
+
+// SSE: Server-Sent Events
+router.get("/stream", (req, res) => {
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+
+  let lastSize = 0;
+  const sendChunk = () => {
+    if (fs.existsSync(logFile)) {
+      const stats = fs.statSync(logFile);
+      if (stats.size > lastSize) {
+        const stream = fs.createReadStream(logFile, {
+          start: lastSize,
+          end: stats.size,
+        });
+        stream.on("data", (chunk) => {
+          res.write(`data: ${chunk.toString()}\n\n`);
+        });
+        lastSize = stats.size;
+      }
+    }
+  };
+
+  const interval = setInterval(sendChunk, 2000);
+  req.on("close", () => clearInterval(interval));
+});
+
+export default router;

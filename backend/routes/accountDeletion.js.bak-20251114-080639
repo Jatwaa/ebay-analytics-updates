@@ -1,0 +1,19 @@
+﻿import express from "express";
+import crypto from "crypto";
+
+const router = express.Router();
+const VERIFY_TOKEN = process.env.EBAY_DELETION_VERIFICATION_TOKEN || "TEST_TOKEN";
+
+router.get("/callback", (req, res) => {
+  const ch = req.query.challenge_code || req.query.challenge;
+  if (!ch) return res.status(400).json({ error: "Missing challenge" });
+
+  const resp = crypto.createHash("sha256").update(ch + VERIFY_TOKEN).digest("hex");
+  res.json({ challengeResponse: resp });
+});
+
+router.post("/callback", (req, res) => {
+  res.json({ ok: true });
+});
+
+export default router;

@@ -1,0 +1,114 @@
+// backend/routes/accountDeletion.js
+import express from "express";
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import axios from "axios";
+
+const router = express.Router();
+
+// Simple file logger reused by other routes
+const logDir = path.join(process.cwd(), "logs");
+if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+const deletionLog = path.join(logDir, "account-deletion.log");
+const log = (msg, obj) => {
+  const time = new Date().toISOString();
+  fs.appendFileSync(
+    deletionLog,
+    `[${time}] ${msg}${obj ? " | " + JSON.stringify(obj) : ""}\n`
+  );
+};
+
+// Read verification token from env (or config fallback)
+function getVerificationToken() {
+  // Prefer env; optionally read ./backend/config.json if you like
+  return process.env.EBAY_DELETION_VERIFICATION_TOKEN || "";
+}
+
+// GET — challenge handshake
+// eBay will call: GET https://<endpoint>?challenge_code=123
+// You must return JSON with SHA-256 hex of: challengeCode + verificationToken + endpoint
+// { "challengeResponse": "<hex>" }
+router.get("/callback", async (req, res) => {
+  try {
+    const challengeCode = req.query.challenge_code || "";
+    const endpoint = process.env.EBAY_DELETION_ENDPOINT || ""; // full https URL you registered
+    const verificationToken = getVerificationToken();
+
+    if (!challengeCode || !endpoint || !verificationToken) {
+      log("Challenge missing parameters", { challengeCode, endpointSet: !!endpoint, tokenSet: !!verificationToken });
+      return res.status(400).json({ ok: false, error: "Missing challenge setup values" });
+    }
+
+    const hash = crypto.createHash("sha256");
+    hash.update(challengeCode);
+    hash.update(verificationToken);
+    hash.update(endpoint);
+    const challengeResponse = hash.digest("hex");
+
+    // Important: respond with JSON and HTTP 200
+    // (Guide: prepare endpoint, GET challenge then return JSON challengeResponse.) :contentReference[oaicite:1]{index=1}
+    log("Challenge responded OK");
+    return res.status(200).json({ challengeResponse });
+  } catch (err) {
+    log("Challenge error", { err: err.message });
+    return res.status(500).json({ ok: false, error: "Challenge failure" });
+  }
+});
+
+// POST — actual deletion notification
+// Example payload includes metadata.topic = "MARKETPLACE_ACCOUNT_DELETION"
+// Acknowledge quickly with 200/201/202/204 (we use 200), then verify & purge asynchronously. :contentReference[oaicite:2]{index=2}
+router.post("/callback", async (req, res) => {
+  try {
+    // Immediately acknowledge so eBay stops retrying
+    res.status(200).json({ ok: true });
+  } catch {
+    // Even if res fails, continue processing
+  }
+
+  try {
+    const signatureHeader = req.headers["x-ebay-signature"]; // used for signature verification
+    const payload = req.body;
+
+    log("Received deletion notification", {
+      hasSignature: !!signatureHeader,
+      payloadSummary: {
+        topic: payload?.metadata?.topic,
+        userId: payload?.notification?.data?.userId,
+        username: payload?.notification?.data?.username,
+        eiasToken: payload?.notification?.data?.eiasToken ? "<present>" : "<absent>"
+      }
+    });
+
+    // TODO (recommended): verify signature using Notification API public key
+    // 1) Base64-decode signature -> extract keyId
+    // 2) GET Notification API getPublicKey(keyId) to fetch public key (cache it)
+    // 3) Verify the signed payload
+    // If verification fails, you can log and optionally take 412 path in a sync flow.
+    // (Guide shows high-level verification steps.) :contentReference[oaicite:3]{index=3}
+
+    // Purge routine: remove any locally stored PII for this user.
+    // If your app does not persist PII, this will be a no-op.
+    await purgeLocalUserData(payload);
+  } catch (err) {
+    log("Processing error", { err: err.message });
+  }
+});
+
+// Minimal purge stub — replace with your storage logic.
+// For example: delete DB rows matching userId/eiasToken/username.
+async function purgeLocalUserData(notification) {
+  const userId = notification?.notification?.data?.userId;
+  const username = notification?.notification?.data?.username;
+  const eiasToken = notification?.notification?.data?.eiasToken;
+
+  // Example: call out to your DB layer.
+  // await db.users.deleteByEbayUserId(userId);
+  // await db.orders.scrubPiiForEias(eiasToken);
+  // await db.tokens.revokeUser(username);
+
+  log("Purged local user data (stub)", { userId, username, eiasToken: !!eiasToken });
+}
+
+export default router;

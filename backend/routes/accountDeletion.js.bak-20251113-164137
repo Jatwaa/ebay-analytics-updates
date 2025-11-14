@@ -1,0 +1,51 @@
+// backend/routes/accountDeletion.js
+import express from "express";
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+
+const router = express.Router();
+
+// Find config.json
+const __dirname = path.dirname(new URL(import.meta.url).pathname);
+const configPath = path.join(__dirname, "../config.json");
+
+// Environment reader
+function getEnv() {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+    return cfg.environment?.toUpperCase() || "PRODUCTION";
+  } catch {
+    return "PRODUCTION";
+  }
+}
+
+// Verification token from ENV
+const VERIFY_TOKEN = process.env.EBAY_DELETION_VERIFICATION_TOKEN || "TEST_TOKEN";
+
+// eBay sends verification challenge
+router.get("/callback", (req, res) => {
+  const challenge = req.query.challenge;
+  if (!challenge) return res.status(400).json({ ok: false, error: "Missing challenge" });
+
+  const responseToken = crypto
+    .createHash("sha256")
+    .update(challenge + VERIFY_TOKEN)
+    .digest("hex");
+
+  return res.json({
+    challengeResponse: responseToken
+  });
+});
+
+// eBay sends deletion event
+router.post("/callback", (req, res) => {
+  const body = req.body || {};
+
+  const logFile = path.join(__dirname, "../../logs/deletion-events.log");
+  fs.appendFileSync(logFile, JSON.stringify({ date: new Date(), body }, null, 2) + "\n");
+
+  res.json({ ok: true });
+});
+
+export default router;

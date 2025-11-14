@@ -1,0 +1,35 @@
+import express from 'express';
+import axios from 'axios';
+import { summarize } from '../utils/analytics.js';
+const router = express.Router();
+router.get('/sold', async (req, res) => {
+  try {
+    const q = req.query.q || ''; if (!q) return res.status(400).json({ ok: false, error: 'Missing q' });
+    const { EBAY_APP_ID } = req.app.locals.config;
+    if (!EBAY_APP_ID) return res.status(400).json({ ok: false, error: 'Missing EBAY_APP_ID' });
+    const { data } = await axios.get('https://svcs.ebay.com/services/search/FindingService/v1', {
+      params: {
+        'OPERATION-NAME': 'findCompletedItems',
+        'SERVICE-VERSION': '1.13.0',
+        'SECURITY-APPNAME': EBAY_APP_ID,
+        'RESPONSE-DATA-FORMAT': 'JSON',
+        'keywords': q,
+        'paginationInput.entriesPerPage': 100
+      }, timeout: 20000
+    });
+    const items = (((data?.findCompletedItemsResponse||[])[0]?.searchResult||[])[0]?.item)||[];
+    const normalized = items.map(i => {
+      const priceNode = (i?.sellingStatus?.[0]?.currentPrice?.[0]) || {};
+      const price = parseFloat(priceNode['__value__'] || '0');
+      const currency = priceNode['@currencyId'] || 'USD';
+      const title = (i?.title?.[0]) || '';
+      const condition = i?.condition?.[0]?.conditionDisplayName?.[0] || null;
+      const endTime = i?.listingInfo?.[0]?.endTime?.[0] || null;
+      return { title, soldPrice: price, currency, condition, endTime };
+    });
+    const prices = normalized.map(n => n.soldPrice).filter(v => Number.isFinite(v));
+    const summary = summarize(prices);
+    res.json({ ok: true, items: normalized, summary });
+  } catch (e) { res.status(500).json({ ok: false, error: e?.response?.data || e.message }); }
+});
+export default router;

@@ -1,0 +1,50 @@
+﻿import express from "express";
+import axios from "axios";
+import fs from "fs";
+import path from "path";
+
+const router = express.Router();
+const __dirname = path.dirname(new URL(import.meta.url).pathname);
+const configPath = path.join(__dirname, "../config.json");
+
+function getEnv() {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+    return cfg.environment?.toUpperCase() || "PRODUCTION";
+  } catch {
+    return "PRODUCTION";
+  }
+}
+
+const API = {
+  PRODUCTION: "https://api.ebay.com/buy/browse/v1/item_summary/search",
+  SANDBOX: "https://api.sandbox.ebay.com/buy/browse/v1/item_summary/search"
+};
+
+router.get("/search", async (req, res) => {
+  const q = req.query.q || "";
+  const env = getEnv();
+  if (!q) return res.status(400).json({ ok: false, error: "Missing query" });
+
+  try {
+    const token = process.env.EBAY_OAUTH_TOKEN;
+    if (!token) {
+      return res.status(500).json({ ok: false, error: "Missing OAuth token" });
+    }
+
+    const url = `${API[env]}?q=${encodeURIComponent(q)}&filter=buyingOptions:{FIXED_PRICE}&limit=10`;
+    const response = await axios.get(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    return res.json({
+      ok: true,
+      environment: env,
+      items: response.data?.itemSummaries || []
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Sold API error", detail: err.message });
+  }
+});
+
+export default router;

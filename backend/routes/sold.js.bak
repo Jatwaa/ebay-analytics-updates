@@ -1,0 +1,69 @@
+import express from "express";
+import axios from "axios";
+import dotenv from "dotenv";
+import { currentEnv } from "../server.js";
+
+dotenv.config();
+const router = express.Router();
+
+/**
+ * GET /api/sold?q=searchterm
+ */
+router.get("/", async (req, res) => {
+  const query = req.query.q;
+  if (!query) return res.status(400).json({ ok: false, error: "Missing ?q parameter" });
+
+  try {
+    const { EBAY_CLIENT_ID } = process.env;
+    const base =
+      currentEnv === "SANDBOX"
+        ? "https://svcs.sandbox.ebay.com"
+        : "https://svcs.ebay.com";
+
+    const response = await axios.get(`${base}/services/search/FindingService/v1`, {
+      params: {
+        "OPERATION-NAME": "findCompletedItems",
+        "SERVICE-VERSION": "1.13.0",
+        "SECURITY-APPNAME": EBAY_CLIENT_ID,
+        "RESPONSE-DATA-FORMAT": "JSON",
+        "REST-PAYLOAD": true,
+        "keywords": query,
+        "paginationInput.entriesPerPage": 10,
+      },
+    });
+
+    const items =
+      response.data.findCompletedItemsResponse?.[0]?.searchResult?.[0]?.item || [];
+
+    const soldItems = items
+      .filter((i) => i.sellingStatus?.[0]?.sellingState?.[0] === "EndedWithSales")
+      .map((i) => ({
+        title: i.title?.[0],
+        price: parseFloat(i.sellingStatus?.[0]?.currentPrice?.[0]?.__value__) || 0,
+        currency: i.sellingStatus?.[0]?.currentPrice?.[0]?.["@currencyId"],
+        endTime: i.listingInfo?.[0]?.endTime?.[0],
+        viewItemURL: i.viewItemURL?.[0],
+      }));
+
+    const avgPrice =
+      soldItems.reduce((acc, i) => acc + i.price, 0) / (soldItems.length || 1);
+
+    res.json({
+      ok: true,
+      environment: currentEnv,
+      total: soldItems.length,
+      averagePrice: avgPrice.toFixed(2),
+      currency: soldItems[0]?.currency || "USD",
+      items: soldItems,
+    });
+  } catch (err) {
+    console.error("❌ Sold API error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({
+      ok: false,
+      error: err.response?.data || err.message,
+      environment: currentEnv,
+    });
+  }
+});
+
+export default router;

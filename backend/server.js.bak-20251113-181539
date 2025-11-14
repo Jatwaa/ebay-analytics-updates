@@ -1,0 +1,60 @@
+﻿import express from "express";
+import cors from "cors";
+import fs from "fs";
+import path from "path";
+
+import authRoutes from "./routes/auth.js";
+import authLocalRoutes from "./routes/authLocal.js";
+import browseRoutes from "./routes/browse.js";
+import soldRoutes from "./routes/sold.js";
+import logsRoutes from "./routes/logs.js";
+import accountDeletionRoutes from "./routes/accountDeletion.js";
+import findingRoutes from "./routes/finding.js";
+
+const __dirname = path.dirname(new URL(import.meta.url).pathname);
+const configPath = path.join(__dirname, "config.json");
+
+let currentEnv = "PRODUCTION";
+
+try {
+  if (fs.existsSync(configPath)) {
+    const cfg = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+    if (cfg.environment) currentEnv = cfg.environment.toUpperCase();
+  } else {
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({ environment: "PRODUCTION" }, null, 2)
+    );
+  }
+} catch (err) {
+  console.error("Failed to read config.json:", err.message);
+  currentEnv = "PRODUCTION";
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// Public routes
+app.use("/api/authLocal", authLocalRoutes);
+app.use("/api/deletion", accountDeletionRoutes);
+app.get("/api/env", (req, res) => res.json({ ok: true, environment: currentEnv }));
+app.get("/api/health", (req, res) => res.json({ ok: true }));
+
+// Protected / data routes (frontend uses JWT via authLocal)
+app.use("/api/auth", authRoutes);
+app.use("/api/browse", browseRoutes);
+app.use("/api/sold", soldRoutes);
+app.use("/api/logs", logsRoutes);
+app.use("/api/finding", findingRoutes);
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log("===========================================");
+  console.log(`âœ… Backend running on port ${PORT}`);
+  console.log(`ðŸŒ Environment: ${currentEnv}`);
+  console.log(`ðŸ“„ config.json: ${configPath}`);
+  console.log("===========================================");
+});
+
+export { currentEnv };

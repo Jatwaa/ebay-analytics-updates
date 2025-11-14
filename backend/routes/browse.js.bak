@@ -1,0 +1,78 @@
+import express from "express";
+import axios from "axios";
+import fs from "fs";
+import path from "path";
+import { currentEnv } from "../server.js";
+
+const router = express.Router();
+
+// Ensure logs directory exists
+const logDir = path.join(process.cwd(), "logs");
+if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+const apiLogPath = path.join(logDir, "ebay-api.log");
+
+function logApi(message, data = null) {
+  const time = new Date().toISOString();
+  const line = `[${time}] ${message}${data ? " | " + JSON.stringify(data) : ""}\n`;
+  fs.appendFileSync(apiLogPath, line);
+}
+
+/**
+ * GET /api/browse?q=searchterm
+ */
+router.get("/", async (req, res) => {
+  let query = req.query.q;
+  if (!query || query.trim() === "*" || query.trim() === "") {
+    query = "phone"; // fallback for invalid queries
+  }
+
+  const base =
+    currentEnv === "SANDBOX"
+      ? "https://api.sandbox.ebay.com"
+      : "https://api.ebay.com";
+
+  try {
+    // Log the request start
+    logApi(`➡ Browse request (${currentEnv}) q=${query}`);
+
+    // Get OAuth token
+    const tokenResponse = await axios.get("http://localhost:5000/api/auth/token");
+    const token = tokenResponse.data.access_token;
+
+    const url = `${base}/buy/browse/v1/item_summary/search`;
+    const response = await axios.get(url, {
+      params: { q: query, limit: 10 },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        "X-EBAY-C-MARKETPLACE-ID": "EBAY_US",
+      },
+    });
+
+    const items = (response.data.itemSummaries || []).map((item) => ({
+      title: item.title,
+      price: item.price?.value,
+      currency: item.price?.currency,
+      condition: item.condition,
+      seller: item.seller?.username,
+      itemWebUrl: item.itemWebUrl,
+    }));
+
+    logApi(`✅ Browse success (${currentEnv}) results=${items.length}`);
+    res.json({ ok: true, environment: currentEnv, total: items.length, items });
+  } catch (err) {
+    const status = err.response?.status || 500;
+    const data = err.response?.data || err.message;
+
+    logApi(`❌ Browse error (${currentEnv}) status=${status}`, data);
+
+    // Return only minimal info to frontend
+    res.status(status).json({
+      ok: false,
+      environment: currentEnv,
+      status,
+    });
+  }
+});
+
+export default router;

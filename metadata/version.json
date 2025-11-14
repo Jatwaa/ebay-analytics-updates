@@ -1,0 +1,8 @@
+{
+  "latestVersion": "1.0.0",
+  "description": "Baseline version without login system.",
+  "frontendVersion": "1.0.0",
+  "backendVersion": "1.0.0",
+  "minLauncherVersion": "1.0.0",
+  "downloadUrl": "https://raw.githubusercontent.com/Jatwaa/ebay-analytics-updates/main/versions/v1.0.0.zip"
+}

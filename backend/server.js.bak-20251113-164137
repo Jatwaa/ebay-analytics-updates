@@ -1,0 +1,93 @@
+// backend/server.js
+import express from "express";
+import cors from "cors";
+import fs from "fs";
+import path from "path";
+
+// --- Route Imports ---
+import authRoutes from "./routes/auth.js";
+import authLocalRoutes, { verifyToken } from "./routes/authLocal.js";
+import browseRoutes from "./routes/browse.js";
+import soldRoutes from "./routes/sold.js";
+import logsRoutes from "./routes/logs.js";
+import accountDeletionRoutes from "./routes/accountDeletion.js";
+
+// --------------------------------------------------------
+// 🧩 Determine correct absolute directory for this file
+// --------------------------------------------------------
+const __dirname = path.dirname(new URL(import.meta.url).pathname);
+
+// --------------------------------------------------------
+// 🧩 Correct and stable config.json path (IMPORTANT FIX)
+// --------------------------------------------------------
+const configPath = path.join(__dirname, "config.json");
+
+// --------------------------------------------------------
+// 🌍 Environment Handling
+// --------------------------------------------------------
+let currentEnv = "PRODUCTION";
+
+try {
+  if (fs.existsSync(configPath)) {
+    const cfg = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+    if (cfg.environment) currentEnv = cfg.environment.toUpperCase();
+  } else {
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({ environment: "PRODUCTION" }, null, 2)
+    );
+  }
+} catch (err) {
+  console.error("Failed to read config.json:", err.message);
+  currentEnv = "PRODUCTION";
+}
+
+// --------------------------------------------------------
+// 🚀 Express Setup
+// --------------------------------------------------------
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// --------------------------------------------------------
+// 🔓 PUBLIC ROUTES (no login required)
+// --------------------------------------------------------
+
+// Local admin login route
+app.use("/api/authLocal", authLocalRoutes);
+
+// eBay Marketplace User Deletion callback
+app.use("/api/deletion", accountDeletionRoutes);
+
+// Environment reader (used by launcher)
+app.get("/api/env", (req, res) =>
+  res.json({ ok: true, environment: currentEnv })
+);
+
+// Health check
+app.get("/api/health", (req, res) => res.json({ ok: true }));
+
+// --------------------------------------------------------
+// 🔒 PROTECTED ROUTES — require JWT login
+// --------------------------------------------------------
+app.use("/api", verifyToken);
+
+app.use("/api/auth", authRoutes);
+app.use("/api/browse", browseRoutes);
+app.use("/api/sold", soldRoutes);
+app.use("/api/logs", logsRoutes);
+
+// --------------------------------------------------------
+// 🚀 Start Server
+// --------------------------------------------------------
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`\n===========================================`);
+  console.log(`   ✅ Backend running on port ${PORT}`);
+  console.log(`   🌍 Environment: ${currentEnv}`);
+  console.log(`   📄 config.json path: ${configPath}`);
+  console.log(`===========================================\n`);
+});
+
+export { currentEnv };
