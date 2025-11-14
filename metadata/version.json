@@ -1,8 +1,9 @@
 {
-  "latestVersion": "1.0.0",
-  "description": "Baseline version without login system.",
+  "latestVersion": "2.0.5",
   "frontendVersion": "1.0.0",
   "backendVersion": "1.0.0",
+  "description": "Launcher v2.0.5 update with PowerShell fixes and GitHub versioning support",
   "minLauncherVersion": "1.0.0",
-  "downloadUrl": "https://raw.githubusercontent.com/Jatwaa/ebay-analytics-updates/main/versions/v1.0.0.zip"
+  "downloadUrl": "https://raw.githubusercontent.com/Jatwaa/ebay-analytics-updates/main/versions/Start-Server-v2.0.5.zip",
+  "releaseNotesUrl": "https://raw.githubusercontent.com/Jatwaa/ebay-analytics-updates/main/metadata/version-history.json"
 }

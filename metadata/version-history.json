@@ -1,0 +1,23 @@
+[
+  {
+    "version": "1.0.0",
+    "date": "2025-11-14",
+    "changes": [
+      "Baseline release",
+      "Removed login system",
+      "Added Browse, Search, Sandbox toggle",
+      "Added logs viewer",
+      "Compatible with Server Manager Launcher v1.0.0"
+    ]
+  }
+]
+{
+  "version": "2.0.5",
+  "date": "2025-11-14",
+  "changes": [
+    "Fixed PID variable conflict with PowerShell 7 read-only variable $PID",
+    "Introduced $serverPid for backend/frontend process tracking",
+    "Packaged launcher for GitHub version control",
+    "Added full release notes"
+  ]
+}

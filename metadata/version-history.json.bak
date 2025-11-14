@@ -1,0 +1,13 @@
+[
+  {
+    "version": "1.0.0",
+    "date": "2025-11-14",
+    "changes": [
+      "Baseline release",
+      "Removed login system",
+      "Added Browse, Search, Sandbox toggle",
+      "Added logs viewer",
+      "Compatible with Server Manager Launcher v1.0.0"
+    ]
+  }
+]

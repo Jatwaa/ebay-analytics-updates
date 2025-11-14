@@ -1,0 +1,26 @@
+# === Node Modules ===
+frontend/node_modules/
+backend/node_modules/
+
+# === Env / Secrets ===
+*.env
+*.env.bak
+backend/.env
+backend/.env.bak
+
+# === Logs ===
+*.log
+logs/
+
+# === Build Output ===
+*.zip
+dist/
+
+# === OS clutter ===
+Thumbs.db
+.DS_Store
+
+# === User configuration ===
+backend/config.local.json
+frontend/.env.local
+frontend/.env.*.local
