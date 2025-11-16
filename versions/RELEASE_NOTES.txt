@@ -1,0 +1,4 @@
+# Release Notes - Start-Server v3
+Updated launcher for GitHub integration
+Updated the launcher for updates
+
